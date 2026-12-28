@@ -1,37 +1,247 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>.</title>
-<style type="text/css">
-body,td,th {
-    color: #FFFFFF;
-}
-body {
-    background-color: #414141;
-}
-a:link {
-    text-decoration: none;
-    color: #15B8CF;
-}
-a:visited {
-    text-decoration: none;
-    color: #15B8CF;
-}
-a:hover {
-    text-decoration: none;
-    color: #15B8CF;
-}
-a:active {
-    text-decoration: none;
-    color: #15B8CF;
-}
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cropmat: Discord image cropper</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eceaf3;--panel:#fff;--ink:#201c30;--mute:#655f7d;--line:#d3cfe0;--go:#5b4bd6;--mat:#17433c;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#17151f;--panel:#221f2e;--ink:#f0eefa;--mute:#a7a1bf;--line:#3a3550;--go:#8676ff;--mat:#12332e;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;padding:20px;background:var(--bg);color:var(--ink);font:15px/1.45 "Bricolage Grotesque",system-ui,sans-serif}
+h1{margin:0;font-size:2rem;font-weight:800}h2{font-size:1rem;margin:0 0 8px}
+p{margin:4px 0 14px;color:var(--mute)}
+main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;max-width:1150px}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}}
+button,.btn{font:inherit;padding:7px 12px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);cursor:pointer}
+button[aria-pressed=true],.primary{background:var(--go);border-color:var(--go);color:#fff}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0}
+#stage{display:block;width:100%;aspect-ratio:3/2;border-radius:10px;touch-action:none;cursor:grab;background:var(--mat)}
+input[type=range]{flex:1;min-width:120px;accent-color:var(--go)}
+#file{position:absolute;opacity:0;width:1px}
+.card{background:#232428;color:#f2f3f5;border-radius:12px;overflow:hidden;margin-bottom:16px;font-family:system-ui,sans-serif;font-size:14px}
+.card canvas{display:block}
+.ban{width:100%;aspect-ratio:680/240}
+.av{width:84px;height:84px;border-radius:50%;border:6px solid #232428;margin:-44px 0 0 14px;position:relative;background:#232428}
+.body{padding:8px 14px 14px}.dim{color:#b5bac1}
+.inline{display:inline-block!important;vertical-align:middle}
+.wide{width:100%;aspect-ratio:16/9}
 </style>
 </head>
+<body>
+<h1>Cropmat</h1>
+<p>Paste, drop or open a picture, frame it, and download it at Discord’s size. Your pictures never leave this browser.</p>
+<main>
+<section>
+  <div class="row" id="types"></div>
+  <canvas id="stage" width="900" height="600" tabindex="0" aria-label="Crop area. Drag or use arrow keys to move, plus and minus to zoom."></canvas>
+  <div class="row"><label for="zoom">Zoom</label><input id="zoom" type="range" min="-2" max="3" step="0.01" value="0">
+    <button id="fill">Fill frame</button><button id="fit">Fit whole picture</button></div>
+  <div class="row"><label class="btn">Open file<input id="file" type="file" accept="image/*"></label>
+    <button id="all">Use this picture everywhere</button><button id="save" class="primary">Download</button></div>
+  <p id="note" role="status"></p>
+  <p>Animated GIF? Drop or open the file. Copying a GIF from a web page usually pastes only one still frame.</p>
+</section>
+<aside>
+  <h2>Profile preview</h2>
+  <div class="card">
+    <canvas class="ban" data-k="banner" width="680" height="240"></canvas>
+    <canvas class="av" data-k="avatar" width="168" height="168"></canvas>
+    <div class="body">
+      <input id="name" value="Your name" aria-label="Display name" style="background:none;border:0;color:inherit;font:700 20px system-ui;width:100%">
+      <div class="dim">yourname</div>
+      <p class="dim" style="margin:10px 0">Role icon <canvas class="inline" data-k="role" width="40" height="40" style="width:20px"></canvas></p>
+      <div>look at this <canvas class="inline" data-k="emoji" width="44" height="44" style="width:22px"></canvas> and this sticker</div>
+      <canvas data-k="sticker" width="320" height="320" style="width:140px;margin-top:8px"></canvas>
+    </div>
+  </div>
+  <h2>Server preview</h2>
+  <div class="card">
+    <canvas class="wide" data-k="sbanner" width="480" height="270"></canvas>
+    <div class="body"><canvas class="inline" data-k="icon" width="96" height="96" style="width:48px;border-radius:30%"></canvas> <b>My server</b><div class="dim"># general</div></div>
+  </div>
+  <h2>Invite background</h2>
+  <div class="card"><canvas class="wide" data-k="splash" width="640" height="360"></canvas></div>
+</aside>
+</main>
+<script type="module">
+import {parseGIF,decompressFrames} from "https://cdn.jsdelivr.net/npm/gifuct-js@2.1.2/+esm";
+import {GIFEncoder,quantize,applyPalette} from "https://cdn.jsdelivr.net/npm/gifenc@1.0.3/+esm";
 
-<body bgcolor="#414141" text="#D2D4D4" link="#15B8CF" vlink="#15B8CF" alink="#1BA9AE">
-<p>&nbsp;</p>
-<p><a href="https://old.reddit.com/r/sjain_guides/" target="new">piracy guides</a></p>
-<p><a href="https://github.com/ScriptTiger/Unified-Hosts-AutoUpdate" target="new">ad blocking</a></p>
+const MB=1048576, KB=1024;
+// name, width, height, shape, max bytes, can animate
+const T={
+ avatar:["Avatar",512,512,"circle",10*MB,true],
+ banner:["Profile banner",680,240,"rect",10*MB,true],
+ emoji:["Emoji",128,128,"rect",256*KB,true],
+ sticker:["Sticker",320,320,"rect",512*KB,true],
+ icon:["Server icon",512,512,"round",10*MB,true],
+ sbanner:["Server banner",960,540,"rect",10*MB,true],
+ splash:["Invite background",1920,1080,"rect",10*MB,false],
+ role:["Role icon",64,64,"rect",256*KB,false]
+};
+const $=s=>document.querySelector(s), stage=$("#stage"), sx=stage.getContext("2d");
+const S={}; for(const k in T) S[k]={src:null,own:false,z:1,x:0,y:0};
+let cur="avatar";
+const note=t=>$("#note").textContent=t;
+const canvas=(w,h)=>Object.assign(document.createElement("canvas"),{width:w,height:h});
+
+for(const k in T){const b=document.createElement("button");b.textContent=T[k][0];b.dataset.t=k;b.onclick=()=>select(k);$("#types").append(b)}
+function select(k){
+  cur=k;
+  document.querySelectorAll("[data-t]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===k));
+  $("#zoom").value=Math.log2(S[k].z);
+  const [n,w,h,,max,anim]=T[k];
+  note(`${n}: ${w} × ${h} px, under ${max>=MB?max/MB+" MB":max/KB+" KB"}${anim?"":", still image only"}.`);
+}
+
+// Composite GIF frames, honoring each frame's disposal method
+function readGif(buf){
+  const g=parseGIF(buf), frames=decompressFrames(g,true);
+  const {width:W,height:H}=g.lsd, full=canvas(W,H), f=full.getContext("2d",{willReadFrequently:true});
+  const k=Math.min(1,960/Math.max(W,H));
+  return frames.map(fr=>{
+    const {left,top,width,height}=fr.dims;
+    const before=fr.disposalType===3?f.getImageData(0,0,W,H):null;
+    const patch=canvas(width,height);
+    patch.getContext("2d").putImageData(new ImageData(fr.patch,width,height),0,0);
+    f.drawImage(patch,left,top);
+    const img=canvas(Math.round(W*k),Math.round(H*k));
+    img.getContext("2d").drawImage(full,0,0,img.width,img.height);
+    if(fr.disposalType===2) f.clearRect(left,top,width,height);
+    if(before) f.putImageData(before,0,0);
+    return {img,delay:fr.delay>=20?fr.delay:100};
+  });
+}
+async function load(file){
+  if(!file||!file.type.startsWith("image/")) return note("That is not an image. Paste or open a PNG, JPG, GIF or WebP.");
+  note("Loading picture…");
+  try{
+    let frames;
+    if(file.type==="image/gif") frames=readGif(await file.arrayBuffer());
+    else{
+      const b=await createImageBitmap(file), k=Math.min(1,4096/Math.max(b.width,b.height));
+      const img=canvas(Math.round(b.width*k),Math.round(b.height*k));
+      img.getContext("2d").drawImage(b,0,0,img.width,img.height);
+      frames=[{img,delay:100}];
+    }
+    const src={frames,total:frames.reduce((a,f)=>a+f.delay,0)};
+    for(const key in S) if(key===cur||!S[key].own) Object.assign(S[key],{src,z:1,x:0,y:0});
+    S[cur].own=true; select(cur);
+  }catch(e){console.error(e);note("Could not read that file. Try saving it again as PNG or GIF.")}
+}
+const frameAt=(src,t)=>{t%=src.total;return src.frames.find(f=>(t-=f.delay)<0)||src.frames[0]};
+
+// x and y are offsets as a fraction of the frame width, so every size matches
+function place(c,img,s,fx,fy,w,h){
+  const k=Math.max(w/img.width,h/img.height)*s.z, iw=img.width*k, ih=img.height*k;
+  c.imageSmoothingQuality="high";
+  c.drawImage(img,fx+(w-iw)/2+s.x*w,fy+(h-ih)/2+s.y*w,iw,ih);
+}
+function box(){const [,w,h]=T[cur],k=Math.min(760/w,460/h);return {x:450-w*k/2,y:300-h*k/2,w:w*k,h:h*k}}
+function shape(c,type,b){
+  if(type==="circle") c.ellipse(b.x+b.w/2,b.y+b.h/2,b.w/2,b.h/2,0,0,7);
+  else if(type==="round") c.roundRect(b.x,b.y,b.w,b.h,b.w*.3);
+  else c.rect(b.x,b.y,b.w,b.h);
+}
+function draw(now){
+  const s=S[cur], b=box();
+  sx.clearRect(0,0,900,600);
+  sx.strokeStyle="#ffffff18";sx.lineWidth=1;sx.beginPath();
+  for(let i=0;i<=900;i+=30){sx.moveTo(i,0);sx.lineTo(i,600);sx.moveTo(0,i);sx.lineTo(900,i)}
+  sx.stroke();
+  if(s.src) place(sx,frameAt(s.src,now).img,s,b.x,b.y,b.w,b.h);
+  sx.fillStyle="#000a";sx.beginPath();sx.rect(0,0,900,600);shape(sx,T[cur][3],b);sx.fill("evenodd");
+  sx.strokeStyle="#fff";sx.lineWidth=2;sx.beginPath();shape(sx,T[cur][3],b);sx.stroke();
+  sx.setLineDash([6,6]);sx.strokeRect(b.x,b.y,b.w,b.h);sx.setLineDash([]);
+  sx.fillStyle="#fff";sx.font="16px system-ui";sx.textAlign="center";
+  sx.fillText(`${T[cur][0]} ${T[cur][1]} × ${T[cur][2]}`,450,b.y-12);
+  if(!s.src) sx.fillText("Press Ctrl+V or drop a picture here",450,305);
+  document.querySelectorAll("[data-k]").forEach(el=>{
+    const k=el.dataset.k, p=S[k], c=el.getContext("2d");
+    c.clearRect(0,0,el.width,el.height);
+    if(p.src) place(c,(T[k][5]?frameAt(p.src,now):p.src.frames[0]).img,p,0,0,el.width,el.height);
+    else{c.fillStyle="#5865f2";c.fillRect(0,0,el.width,el.height)}
+  });
+  requestAnimationFrame(draw);
+}
+
+function zoom(z){S[cur].z=Math.min(8,Math.max(.25,z));S[cur].own=!!S[cur].src;$("#zoom").value=Math.log2(S[cur].z)}
+function move(dx,dy){const w=box().w;S[cur].x+=dx/w;S[cur].y+=dy/w;S[cur].own=!!S[cur].src}
+const pts=new Map();
+stage.onpointerdown=e=>{stage.setPointerCapture(e.pointerId);pts.set(e.pointerId,e)};
+stage.onpointerup=stage.onpointercancel=e=>pts.delete(e.pointerId);
+stage.onpointermove=e=>{
+  const old=pts.get(e.pointerId); if(!old) return;
+  const k=900/stage.clientWidth, other=[...pts.values()].find(p=>p.pointerId!==e.pointerId);
+  if(other) zoom(S[cur].z*Math.hypot(e.clientX-other.clientX,e.clientY-other.clientY)/(Math.hypot(old.clientX-other.clientX,old.clientY-other.clientY)||1));
+  else move((e.clientX-old.clientX)*k,(e.clientY-old.clientY)*k);
+  pts.set(e.pointerId,e);
+};
+stage.addEventListener("wheel",e=>{e.preventDefault();zoom(S[cur].z*Math.exp(-e.deltaY*.0015))},{passive:false});
+stage.onkeydown=e=>{
+  const d={ArrowLeft:[-5,0],ArrowRight:[5,0],ArrowUp:[0,-5],ArrowDown:[0,5]}[e.key];
+  if(d){e.preventDefault();move(...d)}
+  if(e.key==="+"||e.key==="=") zoom(S[cur].z*1.05);
+  if(e.key==="-") zoom(S[cur].z/1.05);
+};
+$("#zoom").oninput=e=>zoom(2**e.target.value);
+$("#fill").onclick=()=>{S[cur].x=S[cur].y=0;zoom(1)};
+$("#fit").onclick=()=>{
+  const s=S[cur]; if(!s.src) return;
+  const {width:a,height:b}=s.src.frames[0].img,[,w,h]=T[cur];
+  s.x=s.y=0;zoom(Math.min(w/a,h/b)/Math.max(w/a,h/b));
+};
+$("#all").onclick=()=>{
+  const src=S[cur].src; if(!src) return note("Add a picture first.");
+  for(const k in S) Object.assign(S[k],{src,own:false,z:1,x:0,y:0},k===cur?S[cur]:{});
+  note("Every size now uses this picture. Adjust each one as you like.");
+};
+$("#file").onchange=e=>{load(e.target.files[0]);e.target.value=""};
+addEventListener("paste",e=>{const f=[...e.clipboardData.files][0];if(f){e.preventDefault();load(f)}});
+addEventListener("dragover",e=>e.preventDefault());
+addEventListener("drop",e=>{e.preventDefault();load(e.dataTransfer.files[0])});
+
+function render(img,s,w,h){const c=canvas(w,h),x=c.getContext("2d",{willReadFrequently:true});place(x,img,s,0,0,w,h);return c}
+async function encodeGif(frames,s,w,h,colors,step){
+  const gif=GIFEncoder();
+  for(let i=0;i<frames.length;i+=step){
+    const data=render(frames[i].img,s,w,h).getContext("2d").getImageData(0,0,w,h).data;
+    const palette=quantize(data,colors,{format:"rgba4444",oneBitAlpha:true});
+    const t=palette.findIndex(c=>c[3]===0);
+    gif.writeFrame(applyPalette(data,palette,"rgba4444"),w,h,{palette,transparent:t>=0,transparentIndex:Math.max(t,0),dispose:2,
+      delay:frames.slice(i,i+step).reduce((a,f)=>a+f.delay,0)});
+    await new Promise(r=>setTimeout(r));
+  }
+  gif.finish();
+  return new Blob([gif.bytes()],{type:"image/gif"});
+}
+// Shrink colors, then frames, then pixels until the file is under the limit
+$("#save").onclick=async()=>{
+  const k=cur, s={...S[k]}, [n,W,H,,max,anim]=T[k];
+  if(!s.src) return note("Add a picture first.");
+  const gif=anim&&s.src.frames.length>1;
+  let w=W,h=H,colors=256,step=1,blob;
+  $("#save").disabled=true;
+  try{
+    for(let i=0;i<12;i++){
+      note(`Making your ${n.toLowerCase()}…`);
+      blob=gif?await encodeGif(s.src.frames,s,w,h,colors,step)
+        :await new Promise(r=>render(s.src.frames[0].img,s,w,h).toBlob(r,"image/png"));
+      if(blob.size<=max) break;
+      if(gif&&colors>64) colors/=2;
+      else if(gif&&step<3) step++;
+      else{w=Math.round(w*.85);h=Math.round(h*.85)}
+    }
+    const a=Object.assign(document.createElement("a"),{href:URL.createObjectURL(blob),download:`discord-${k}.${gif?"gif":"png"}`});
+    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+    note(`Downloaded ${w} × ${h}, ${Math.ceil(blob.size/KB)} KB.${blob.size>max?" Still over the limit: try a shorter GIF.":""}`);
+  }catch(e){console.error(e);note("Export failed. Try a smaller or shorter picture.")}
+  $("#save").disabled=false;
+};
+select(cur);requestAnimationFrame(draw);
+</script>
 </body>
 </html>
