@@ -3,7 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Cropmat: Discord image cropper</title>
+<title>Shinz Snip Snip: Discord image cropper</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✂️</text></svg>">
+<meta property="og:title" content="Shinz Snip Snip">
+<meta property="og:description" content="Little haircuts for your pfp, banners and GIFs.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#6750a4">
 <link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#f7f2fa;--panel:#fff;--tonal:#e8def8;--ink:#1d1b20;--mute:#615b69;--line:#cac4d0;--go:#6750a4;--on:#fff;color-scheme:light}
@@ -42,23 +47,29 @@ input[type=range]{flex:1;min-width:140px;accent-color:var(--go)}
 .body{padding:8px 14px 14px}.dim{color:#b5bac1}
 .inline{display:inline-block!important;vertical-align:middle}
 .wide{width:100%;aspect-ratio:16/9}
-.card canvas[data-k]{background:repeating-conic-gradient(#5c5f66 0 25%,#44464d 0 50%) 0 0/12px 12px;outline:2px solid #fff;outline-offset:-2px;box-shadow:0 0 0 2px #000}
+.card canvas[data-k]{background:repeating-conic-gradient(#5c5f66 0 25%,#44464d 0 50%) 0 0/12px 12px}
 .lite .card{background:#fff;color:#2e3338;border:1px solid #d4d7dc}
 .lite .card .dim{color:#5c5f66}.lite .card .av{border-color:#fff;background:#fff}.lite #name{color:#2e3338}
 select{font:inherit;padding:6px 10px;border-radius:10px;background:var(--tonal);color:var(--ink);border:0}.info{color:var(--mute)}
+#cap{font:inherit;padding:8px 14px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--ink);flex:1;min-width:160px}
+.help{margin-top:18px;padding:16px 20px;border-radius:18px;background:var(--bg)}
+.help ol{margin:0 0 12px;padding-left:20px}.help li{margin:6px 0}.help p{font-size:.9rem}.help b{color:var(--ink);font-weight:500}
 </style>
 </head>
 <body>
 <header>
-<h1>Cropmat</h1>
-<p>Crop PNG, JPEG and GIF pictures to Discord sizes. They never leave your browser.</p>
+<h1>Shinz Snip Snip</h1>
+<p>Little haircuts for your pfp, banners and GIFs.</p>
+<p>Cropped for Discord, and your pictures never leave your browser.</p>
 </header>
 <main>
 <section>
   <div id="types"></div>
   <canvas id="stage" width="900" height="600" tabindex="0" aria-label="Crop area. Drag or use arrow keys to move, plus and minus to zoom."></canvas>
   <div class="row"><label for="zoom">Zoom</label><input id="zoom" type="range" min="-2" max="3" step="0.01" value="0">
-    <button id="fill">Fill frame</button><button id="fit">Fit whole picture</button><button id="flip">Flip</button></div>
+    <button id="fill">Fill frame</button><button id="fit">Fit whole picture</button><button id="flip">Flip</button><button id="rotate">Rotate</button><button id="reset">Reset</button></div>
+  <div class="row"><input id="cap" type="text" maxlength="40" placeholder="Add a caption" aria-label="Caption">
+    <label><input id="usebg" type="checkbox"> Background color</label><input id="bg" type="color" value="#5865f2" aria-label="Background color"></div>
   <div id="anim" hidden>
     <div class="row"><label for="from">First frame</label><input id="from" type="range" min="0" step="1"></div>
     <div class="row"><label for="to">Last frame</label><input id="to" type="range" min="0" step="1"></div>
@@ -66,9 +77,19 @@ select{font:inherit;padding:6px 10px;border-radius:10px;background:var(--tonal);
   </div>
   <div class="row"><label class="btn">Open file<input id="file" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></label>
     <button id="all">Use this picture everywhere</button><button id="save" class="primary">Download</button><button id="zip">Download all as ZIP</button></div>
+  <p id="size" class="row info"></p>
   <p id="note" role="status"></p>
-  <p>The white line is the crop edge. The yellow dashed line is where your picture ends.</p>
-  <p>Animated GIF? Drop or open the file. Copying a GIF from a web page usually pastes only one still frame.</p>
+  <div class="help">
+    <h2>How to snip</h2>
+    <ol>
+      <li><b>Pick a size</b> from the buttons at the top.</li>
+      <li><b>Add a picture.</b> Paste it, drag it in, or click Open file.</li>
+      <li><b>Frame it.</b> Drag to move, and scroll or pinch to zoom.</li>
+      <li><b>Download it,</b> then upload it to Discord.</li>
+    </ol>
+    <p><b>White line:</b> your crop edge. <b>Yellow dashes:</b> where your picture ends.</p>
+    <p><b>Using a GIF?</b> Open or drag in the file. Pasting one often gives a still picture.</p>
+  </div>
 </section>
 <aside>
 <button id="theme" style="margin-bottom:14px;width:100%">Preview in Discord light theme</button>
@@ -140,6 +161,7 @@ for(const [title,keys] of [["Profile",["avatar","banner","emoji","sticker"]],["S
 }
 function select(k){
   cur=k;
+  $("#cap").value=S[k].cap; $("#usebg").checked=!!S[k].bg; if(S[k].bg) $("#bg").value=S[k].bg;
   showAnim();
   document.querySelectorAll("[data-for]").forEach(el=>el.hidden=!el.dataset.for.split(" ").includes(k));
   document.querySelectorAll("[data-t]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===k));
@@ -185,8 +207,8 @@ async function load(file){
   note("Loading picture…");
   try{
     const frames=file.type==="image/gif"?await readGif(file):[{img:await createImageBitmap(file),delay:100}];
-    const src={frames,total:frames.reduce((a,f)=>a+f.delay,0)};
-    for(const key in S) if(key===cur||!S[key].own) Object.assign(S[key],{src,z:1,x:0,y:0,f:false,all:false,a:0,b:1e9,v:1});
+    const src={id:Math.random(),frames,total:frames.reduce((a,f)=>a+f.delay,0)};
+    for(const key in S) if(key===cur||!S[key].own) Object.assign(S[key],{src,z:1,x:0,y:0,f:false,r:0,cap:"",bg:"",all:false,a:0,b:1e9,v:1});
     S[cur].own=true; select(cur);
     note(`Loaded ${file.name} (${frames.length>1?frames.length+" frames, saves as GIF":"still, saves as PNG"}).`);
   }catch(e){console.error(e);note(`Could not read that file: ${e.message}`)}
@@ -210,11 +232,25 @@ function showAnim(){
   $("#span").textContent=`Frames ${p.a+1} to ${b+1} of ${n}, ${(c.total/1000).toFixed(1)} s`;
 }
 // x and y are offsets as a fraction of the frame width, so every size matches
+function dims(img,s,w,h){
+  const [a,b]=s.r%2?[img.height,img.width]:[img.width,img.height], k=Math.max(w/a,h/b)*s.z;
+  return {k,iw:a*k,ih:b*k};
+}
 function place(c,img,s,fx,fy,w,h){
-  const k=Math.max(w/img.width,h/img.height)*s.z, iw=img.width*k, ih=img.height*k;
+  const {k}=dims(img,s,w,h);
   c.save();
-  if(s.f){c.translate(2*fx+w,0);c.scale(-1,1)}
-  c.drawImage(img,fx+(w-iw)/2+(s.f?-s.x:s.x)*w,fy+(h-ih)/2+s.y*w,iw,ih);
+  if(s.bg){c.fillStyle=s.bg;c.fillRect(fx,fy,w,h)}
+  c.translate(fx+w/2+s.x*w,fy+h/2+s.y*w);
+  if(s.f) c.scale(-1,1);
+  c.rotate(s.r*Math.PI/2);
+  c.drawImage(img,-img.width*k/2,-img.height*k/2,img.width*k,img.height*k);
+  c.restore();
+  if(!s.cap) return;
+  c.save();
+  let size=h*.17; const font=()=>c.font=`${size}px Impact,"Arial Black",sans-serif`;
+  font(); size*=Math.min(1,w*.72/c.measureText(s.cap).width); font();
+  c.textAlign="center";c.lineJoin="round";c.lineWidth=size*.18;c.strokeStyle="#000";c.fillStyle="#fff";
+  c.strokeText(s.cap,fx+w/2,fy+h*.84);c.fillText(s.cap,fx+w/2,fy+h*.84);
   c.restore();
 }
 function box(){const [,w,h]=T[cur],k=Math.min(760/w,460/h);return {x:450-w*k/2,y:300-h*k/2,w:w*k,h:h*k}}
@@ -234,7 +270,7 @@ function draw(now){
     sx.setLineDash(dash);sx.strokeStyle=color;sx.lineWidth=2;sx.stroke();sx.setLineDash([]);
   };
   if(s.src){
-    const img=frameAt(clip(s),now).img, k=Math.max(b.w/img.width,b.h/img.height)*s.z, iw=img.width*k, ih=img.height*k;
+    const {iw,ih}=dims(frameAt(clip(s),now).img,s,b.w,b.h);
     edge(()=>sx.rect(b.x+(b.w-iw)/2+s.x*b.w,b.y+(b.h-ih)/2+s.y*b.w,iw,ih),"#ffd60a",[10,8]);
     sx.strokeStyle="#ffffff66";sx.lineWidth=1;sx.beginPath();
     for(const t of [1/3,2/3]){sx.moveTo(b.x+b.w*t,b.y);sx.lineTo(b.x+b.w*t,b.y+b.h);sx.moveTo(b.x,b.y+b.h*t);sx.lineTo(b.x+b.w,b.y+b.h*t)}
@@ -278,7 +314,7 @@ $("#zoom").oninput=e=>zoom(2**e.target.value);
 $("#fill").onclick=()=>{S[cur].x=S[cur].y=0;zoom(1)};
 $("#fit").onclick=()=>{
   const s=S[cur]; if(!s.src) return;
-  const {width:a,height:b}=s.src.frames[0].img,[,w,h]=T[cur];
+  const img=s.src.frames[0].img,[,w,h]=T[cur], [a,b]=s.r%2?[img.height,img.width]:[img.width,img.height];
   s.x=s.y=0;zoom(Math.min(w/a,h/b)/Math.max(w/a,h/b));
 };
 $("#all").onclick=()=>{
@@ -289,6 +325,33 @@ $("#all").onclick=()=>{
 $("#name").oninput=e=>document.querySelector(".who").textContent=e.target.value;
 $("#flip").onclick=()=>{const p=S[cur];if(!p.src) return note("Add a picture first.");p.f=!p.f;p.own=true};
 $("#theme").onclick=e=>{const lite=$("aside").classList.toggle("lite");e.target.textContent=`Preview in Discord ${lite?"dark":"light"} theme`};
+const edit=o=>{if(!S[cur].src) return note("Add a picture first.");Object.assign(S[cur],o,{own:true})};
+$("#rotate").onclick=()=>edit({r:(S[cur].r+1)%4});
+$("#reset").onclick=()=>{edit({z:1,x:0,y:0,f:false,r:0,cap:"",bg:"",a:0,b:1e9,v:1});select(cur)};
+$("#cap").oninput=e=>edit({cap:e.target.value});
+$("#usebg").onchange=$("#bg").oninput=()=>edit({bg:$("#usebg").checked?$("#bg").value:""});
+
+// Predicted download size: exact for stills, sampled from three frames for GIFs
+let seen="", done="";
+setInterval(async()=>{
+  const k=cur, p=S[k], [,w,h,,max,anim]=T[k];
+  if(!p.src){$("#size").textContent="";return}
+  const key=JSON.stringify([k,p.src.id,p.z,p.x,p.y,p.f,p.r,p.cap,p.bg,p.a,p.b,p.v]);
+  if(key!==seen){seen=key;$("#size").textContent="Measuring size…";return}
+  if(key===done||$("#save").disabled) return;
+  done=key;
+  try{
+    const s={...p}, {frames}=clip(s), n=frames.length;
+    let bytes, gif=anim&&n>1;
+    if(gif){
+      const some=n<4?frames:[frames[0],frames[n>>1],frames[n-1]];
+      bytes=(await encodeGif(some,s,w,h,256,1)).size*n/some.length;
+    }else bytes=(await new Promise(r=>render(frames[0].img,s,w,h).toBlob(r,"image/png"))).size;
+    if(seen!==key) return;
+    const fmt=v=>v>=MB?(v/MB).toFixed(1)+" MB":Math.ceil(v/KB)+" KB";
+    $("#size").textContent=`${gif?"About ":""}${fmt(bytes)} of ${fmt(max)}${bytes>max?": too big, so it will be shrunk on download":""}`;
+  }catch(e){console.error(e);$("#size").textContent=""}
+},700);
 $("#file").onchange=e=>{load(e.target.files[0]);e.target.value=""};
 addEventListener("paste",e=>{const f=[...e.clipboardData.files][0];if(f){e.preventDefault();load(f)}});
 addEventListener("dragover",e=>e.preventDefault());
