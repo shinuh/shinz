@@ -67,8 +67,9 @@ input[type=range]{flex:1;min-width:120px;accent-color:var(--go)}
 </aside>
 </main>
 <script type="module">
-import {parseGIF,decompressFrames} from "https://cdn.jsdelivr.net/npm/gifuct-js@2.1.2/+esm";
-import {GIFEncoder,quantize,applyPalette} from "https://cdn.jsdelivr.net/npm/gifenc@1.0.3/+esm";
+// Loaded only for GIFs, so still pictures work even if the download fails
+const GIFUCT="https://cdn.jsdelivr.net/npm/gifuct-js@2.1.2/+esm";
+const GIFENC="https://cdn.jsdelivr.net/npm/gifenc@1.0.3/dist/gifenc.esm.js";
 
 const MB=1048576, KB=1024;
 // name, width, height, shape, max bytes, can animate
@@ -98,7 +99,8 @@ function select(k){
 }
 
 // Composite GIF frames, honoring each frame's disposal method
-function readGif(buf){
+async function readGif(buf){
+  const m=await import(GIFUCT), {parseGIF,decompressFrames}=m.parseGIF?m:m.default;
   const g=parseGIF(buf), frames=decompressFrames(g,true);
   const {width:W,height:H}=g.lsd, full=canvas(W,H), f=full.getContext("2d",{willReadFrequently:true});
   const k=Math.min(1,960/Math.max(W,H));
@@ -120,7 +122,7 @@ async function load(file){
   note("Loading picture…");
   try{
     let frames;
-    if(file.type==="image/gif") frames=readGif(await file.arrayBuffer());
+    if(file.type==="image/gif") frames=await readGif(await file.arrayBuffer());
     else{
       const b=await createImageBitmap(file), k=Math.min(1,4096/Math.max(b.width,b.height));
       const img=canvas(Math.round(b.width*k),Math.round(b.height*k));
@@ -206,6 +208,7 @@ addEventListener("drop",e=>{e.preventDefault();load(e.dataTransfer.files[0])});
 
 function render(img,s,w,h){const c=canvas(w,h),x=c.getContext("2d",{willReadFrequently:true});place(x,img,s,0,0,w,h);return c}
 async function encodeGif(frames,s,w,h,colors,step){
+  const {GIFEncoder,quantize,applyPalette}=await import(GIFENC);
   const gif=GIFEncoder();
   for(let i=0;i<frames.length;i+=step){
     const data=render(frames[i].img,s,w,h).getContext("2d").getImageData(0,0,w,h).data;
