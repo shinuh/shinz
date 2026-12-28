@@ -59,6 +59,11 @@ input[type=color]{width:46px;height:32px;padding:2px;border:1px solid var(--s1);
 .wide{width:100%;aspect-ratio:16/9}
 .msg{display:flex;gap:12px;padding:14px}.msg>canvas{width:40px;height:40px;border-radius:50%;flex:none}
 .lite .card{background:#fff;color:#2e3338}.lite .card .dim{color:#5c5f66}.lite .card .av{border-color:#fff}.lite #name{color:#2e3338}
+main{grid-template-columns:240px minmax(0,1fr) 320px;max-width:1460px}
+.help{margin:0;background:var(--mantle);border-radius:24px;box-shadow:0 10px 30px #2326348c}
+@media(min-width:861px){.help,aside{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow-y:auto}}
+@media(max-width:1180px){main{grid-template-columns:minmax(0,1fr) 320px}.help{grid-column:1/-1;position:static;max-height:none}}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -68,9 +73,21 @@ input[type=color]{width:46px;height:32px;padding:2px;border:1px solid var(--s1);
 <p>Cropped for Discord, and your pictures never leave your browser.</p>
 </header>
 <main>
+  <div class="help">
+    <h2>How to snip</h2>
+    <ol>
+      <li><b>Pick a size</b> from the buttons at the top.</li>
+      <li><b>Add a picture.</b> Click the crop area, paste, or drag it in.</li>
+      <li><b>Frame it.</b> Drag to move, and scroll or pinch to zoom.</li>
+      <li><b>Download it,</b> then upload it to Discord.</li>
+    </ol>
+    <p><b>White line:</b> your crop edge. <b>Yellow dashes:</b> where your picture ends.</p>
+    <p><b>Using a GIF?</b> Click to open it, or drag it in. Pasting one often gives a still picture.</p>
+  </div>
 <section>
   <div id="types"></div>
-  <canvas id="stage" width="900" height="600" tabindex="0" aria-label="Crop area. Drag the picture or the caption to move it."></canvas>
+  <input id="file" type="file" accept=".png,.jpg,.jpeg,.gif,.webp,image/png,image/jpeg,image/gif,image/webp" hidden>
+  <canvas id="stage" width="900" height="600" tabindex="0" aria-label="Crop area. Click or press Enter to choose a picture. Drag the picture or the caption to move it."></canvas>
   <div class="panel">
     <h2>Picture</h2>
     <div class="row"><label for="zoom">Zoom</label><input id="zoom" type="range" min="-2" max="3" step="0.01" value="0"></div>
@@ -89,21 +106,9 @@ input[type=color]{width:46px;height:32px;padding:2px;border:1px solid var(--s1);
     <div class="row"><label for="to_">Last frame</label><input id="to_" type="range" min="0" step="1"></div>
     <div class="row"><label for="speed">Speed</label><select id="speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select><span id="span" class="info"></span></div>
   </div>
-  <div class="row actions"><label class="btn">Open file<input id="file" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></label>
-    <button id="all">Use this picture everywhere</button><button id="save" class="primary">Download</button><button id="zip">Download all as ZIP</button></div>
+  <div class="row actions"><button id="all">Use this picture everywhere</button><button id="save" class="primary">Download</button><button id="zip">Download all as ZIP</button></div>
   <p id="size" class="row"></p>
   <p id="note" role="status"></p>
-  <div class="help">
-    <h2>How to snip</h2>
-    <ol>
-      <li><b>Pick a size</b> from the buttons at the top.</li>
-      <li><b>Add a picture.</b> Paste it, drag it in, or click Open file.</li>
-      <li><b>Frame it.</b> Drag to move, and scroll or pinch to zoom.</li>
-      <li><b>Download it,</b> then upload it to Discord.</li>
-    </ol>
-    <p><b>White line:</b> your crop edge. <b>Yellow dashes:</b> where your picture ends.</p>
-    <p><b>Using a GIF?</b> Open or drag in the file. Pasting one often gives a still picture.</p>
-  </div>
 </section>
 <aside>
 <button id="theme" style="margin-bottom:14px;width:100%">Preview in Discord light theme</button>
@@ -163,7 +168,7 @@ const T={
  role:["Role icon",64,64,"rect",256*KB,false]
 };
 const $=s=>document.querySelector(s), stage=$("#stage"), sx=stage.getContext("2d");
-const S={}; for(const k in T) S[k]={src:null,own:false,z:1,x:0,y:0};
+const S={}; for(const k in T) S[k]={src:null,own:false,z:1,x:0,y:0,f:false,r:0,all:false,a:0,b:1e9,v:1,cap:"",tx:0,ty:.34,ta:0,ts:.14,tc:"#ffffff",to:"#000000"};
 let cur="avatar";
 const note=t=>$("#note").textContent=t;
 const canvas=(w,h)=>Object.assign(document.createElement("canvas"),{width:w,height:h});
@@ -220,12 +225,15 @@ async function readGif(file){
   return out;
 }
 async function load(file){
-  if(!file||!file.type.startsWith("image/")) return note("That is not an image. Use a PNG, JPEG or GIF.");
+  if(!file||!/^image\/(png|jpeg|gif|webp)$/.test(file.type)) return note("That is not an image. Use a PNG, JPEG or GIF.");
   note("Loading picture…");
   try{
     const frames=file.type==="image/gif"?await readGif(file):[{img:await createImageBitmap(file),delay:100}];
     const src={id:Math.random(),frames,total:frames.reduce((a,f)=>a+f.delay,0)};
-    for(const key in S) if(key===cur||!S[key].own) Object.assign(S[key],{src,z:1,x:0,y:0,f:false,r:0,cap:"",tx:0,ty:.34,ta:0,ts:.14,tc:"#ffffff",to:"#000000",all:false,a:0,b:1e9,v:1});
+    for(const key in S) if(key===cur||!S[key].own){
+      const p=S[key], keep=p.src?{}:{cap:p.cap,tx:p.tx,ty:p.ty,ta:p.ta,ts:p.ts,tc:p.tc,to:p.to};
+      Object.assign(p,{src,z:1,x:0,y:0,f:false,r:0,cap:"",tx:0,ty:.34,ta:0,ts:.14,tc:"#ffffff",to:"#000000",all:false,a:0,b:1e9,v:1},keep);
+    }
     S[cur].own=true; select(cur);
     note(`Loaded ${file.name} (${frames.length>1?frames.length+" frames, saves as GIF":"still, saves as PNG"}).`);
   }catch(e){console.error(e);note(`Could not read that file: ${e.message}`)}
@@ -310,7 +318,7 @@ function draw(now){
   sx.fillStyle="#000c";sx.fillRect(330,b.y-32,240,24);
   sx.fillStyle="#fff";sx.font="16px system-ui";sx.textAlign="center";
   sx.fillText(`${T[cur][0]} ${T[cur][1]} × ${T[cur][2]}`,450,b.y-12);
-  if(!s.src) sx.fillText("Press Ctrl+V or drop a picture here",450,305);
+  if(!s.src) sx.fillText("Click, paste or drop a picture here",450,305);
   document.querySelectorAll("[data-k]").forEach(el=>{
     const k=el.dataset.k, p=S[k], c=el.getContext("2d");
     c.clearRect(0,0,el.width,el.height);
@@ -322,11 +330,11 @@ function draw(now){
 
 function zoom(z){S[cur].z=Math.min(8,Math.max(.25,z));S[cur].own=!!S[cur].src;$("#zoom").value=Math.log2(S[cur].z)}
 function move(dx,dy){const w=box().w;S[cur].x+=dx/w;S[cur].y+=dy/w;S[cur].own=!!S[cur].src}
-const pts=new Map(); let dragText=false;
-stage.onpointerdown=e=>{const r=stage.getBoundingClientRect(),k=900/r.width;dragText=onCaption((e.clientX-r.left)*k,(e.clientY-r.top)*k);stage.setPointerCapture(e.pointerId);pts.set(e.pointerId,e)};
+const pts=new Map(); let dragText=false, travel=0, down=null;
+stage.onpointerdown=e=>{if(!pts.size) travel=0; else travel=99; down=e;const r=stage.getBoundingClientRect(),k=900/r.width;dragText=onCaption((e.clientX-r.left)*k,(e.clientY-r.top)*k);stage.setPointerCapture(e.pointerId);pts.set(e.pointerId,e)};
 stage.onpointerup=stage.onpointercancel=e=>pts.delete(e.pointerId);
 stage.onpointermove=e=>{
-  const old=pts.get(e.pointerId); if(!old) return;
+  const old=pts.get(e.pointerId); if(!old) return; travel=Math.max(travel,Math.hypot(e.clientX-down.clientX,e.clientY-down.clientY));
   const k=900/stage.clientWidth, other=[...pts.values()].find(p=>p.pointerId!==e.pointerId);
   if(other) zoom(S[cur].z*Math.hypot(e.clientX-other.clientX,e.clientY-other.clientY)/(Math.hypot(old.clientX-other.clientX,old.clientY-other.clientY)||1));
   else if(dragText){
@@ -337,7 +345,10 @@ stage.onpointermove=e=>{
   pts.set(e.pointerId,e);
 };
 stage.addEventListener("wheel",e=>{e.preventDefault();zoom(S[cur].z*Math.exp(-e.deltaY*.0015))},{passive:false});
+// A click opens the file picker; a drag only moves things
+stage.onclick=()=>{if(travel<5&&!dragText) $("#file").click()};
 stage.onkeydown=e=>{
+  if(e.key==="Enter"||e.key===" "){e.preventDefault();$("#file").click()}
   const d={ArrowLeft:[-5,0],ArrowRight:[5,0],ArrowUp:[0,-5],ArrowDown:[0,5]}[e.key];
   if(d){e.preventDefault();move(...d)}
   if(e.key==="+"||e.key==="=") zoom(S[cur].z*1.05);
@@ -358,7 +369,7 @@ $("#all").onclick=()=>{
 $("#name").oninput=e=>document.querySelector(".who").textContent=e.target.value;
 $("#flip").onclick=()=>{const p=S[cur];if(!p.src) return note("Add a picture first.");p.f=!p.f;p.own=true};
 $("#theme").onclick=e=>{const lite=$("aside").classList.toggle("lite");e.target.textContent=`Preview in Discord ${lite?"dark":"light"} theme`};
-const edit=o=>{if(!S[cur].src) return note("Add a picture first.");Object.assign(S[cur],o,{own:true})};
+const edit=o=>{Object.assign(S[cur],o,{own:true})};
 $("#rotate").onclick=()=>edit({r:(S[cur].r+1)%4});
 $("#reset").onclick=()=>{edit({z:1,x:0,y:0,f:false,r:0,cap:"",tx:0,ty:.34,ta:0,ts:.14,tc:"#ffffff",to:"#000000",a:0,b:1e9,v:1});select(cur)};
 $("#cap").oninput=e=>edit({cap:e.target.value});
