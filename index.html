@@ -21,7 +21,14 @@ button,.btn{font:inherit;font-weight:500;padding:9px 18px;border:0;border-radius
 button:hover,.btn:hover{filter:brightness(1.12)}
 button:disabled{opacity:.5;cursor:wait}
 button[aria-pressed=true],.primary{background:var(--go);color:var(--on)}
-#types button{border-radius:10px;padding:7px 14px}
+#types{display:grid;gap:6px;margin:0 0 16px}
+.group{display:grid;grid-template-columns:90px repeat(4,minmax(0,1fr));gap:6px;align-items:center;background:var(--bg);border-radius:18px;padding:6px}
+.group b{font-weight:500;color:var(--mute);padding-left:10px}
+.group button{border-radius:12px;padding:10px 6px;height:100%;line-height:1.25}
+@media(max-width:600px){.group{grid-template-columns:1fr 1fr}.group b{grid-column:1/-1}}
+@media(min-width:861px){aside{position:sticky;top:16px}}
+[hidden]{display:none!important}
+.msg{display:flex;gap:12px;padding:14px}.msg>canvas{width:40px;height:40px;border-radius:50%;flex:none}
 :focus-visible,.btn:focus-within{outline:3px solid var(--go);outline-offset:2px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin:14px 0}
 #stage{display:block;width:100%;aspect-ratio:3/2;border-radius:20px;touch-action:none;cursor:grab;background:#1b1a20}
@@ -44,7 +51,7 @@ input[type=range]{flex:1;min-width:140px;accent-color:var(--go)}
 </header>
 <main>
 <section>
-  <div class="row" id="types"></div>
+  <div id="types"></div>
   <canvas id="stage" width="900" height="600" tabindex="0" aria-label="Crop area. Drag or use arrow keys to move, plus and minus to zoom."></canvas>
   <div class="row"><label for="zoom">Zoom</label><input id="zoom" type="range" min="-2" max="3" step="0.01" value="0">
     <button id="fill">Fill frame</button><button id="fit">Fit whole picture</button></div>
@@ -54,6 +61,7 @@ input[type=range]{flex:1;min-width:140px;accent-color:var(--go)}
   <p>Animated GIF? Drop or open the file. Copying a GIF from a web page usually pastes only one still frame.</p>
 </section>
 <aside>
+  <div data-for="avatar banner">
   <h2>Profile preview</h2>
   <div class="card">
     <canvas class="ban" data-k="banner" width="680" height="240"></canvas>
@@ -61,18 +69,32 @@ input[type=range]{flex:1;min-width:140px;accent-color:var(--go)}
     <div class="body">
       <input id="name" value="Your name" aria-label="Display name" style="background:none;border:0;color:inherit;font:700 20px system-ui;width:100%">
       <div class="dim">yourname</div>
-      <p class="dim" style="margin:10px 0">Role icon <canvas class="inline" data-k="role" width="40" height="40" style="width:20px"></canvas></p>
-      <div>look at this <canvas class="inline" data-k="emoji" width="44" height="44" style="width:22px"></canvas> and this sticker</div>
-      <canvas data-k="sticker" width="320" height="320" style="width:140px;margin-top:8px"></canvas>
+      <p class="dim">About me: here to try new pictures.</p>
     </div>
   </div>
+  </div>
+  <div data-for="avatar emoji sticker role">
+  <h2>Chat message</h2>
+  <div class="card msg">
+    <canvas data-k="avatar" width="80" height="80"></canvas>
+    <div>
+      <b class="who">Your name</b> <canvas class="inline" data-k="role" width="40" height="40" style="width:20px"></canvas>
+      <div>look at this <canvas class="inline" data-k="emoji" width="44" height="44" style="width:22px"></canvas></div>
+      <canvas data-k="sticker" width="320" height="320" style="width:160px;margin-top:8px"></canvas>
+    </div>
+  </div>
+  </div>
+<div data-for="icon sbanner">
   <h2>Server preview</h2>
   <div class="card">
     <canvas class="wide" data-k="sbanner" width="480" height="270"></canvas>
     <div class="body"><canvas class="inline" data-k="icon" width="96" height="96" style="width:48px;border-radius:30%"></canvas> <b>My server</b><div class="dim"># general</div></div>
   </div>
+  </div>
+  <div data-for="splash">
   <h2>Invite background</h2>
   <div class="card"><canvas class="wide" data-k="splash" width="640" height="360"></canvas></div>
+  </div>
 </aside>
 </main>
 <script type="module">
@@ -98,9 +120,14 @@ let cur="avatar";
 const note=t=>$("#note").textContent=t;
 const canvas=(w,h)=>Object.assign(document.createElement("canvas"),{width:w,height:h});
 
-for(const k in T){const b=document.createElement("button");b.textContent=T[k][0];b.dataset.t=k;b.onclick=()=>select(k);$("#types").append(b)}
+for(const [title,keys] of [["Profile",["avatar","banner","emoji","sticker"]],["Server",["icon","sbanner","splash","role"]]]){
+  const g=document.createElement("div");g.className="group";g.innerHTML=`<b>${title}</b>`;
+  for(const k of keys){const b=document.createElement("button");b.textContent=T[k][0];b.dataset.t=k;b.onclick=()=>select(k);g.append(b)}
+  $("#types").append(g);
+}
 function select(k){
   cur=k;
+  document.querySelectorAll("[data-for]").forEach(el=>el.hidden=!el.dataset.for.split(" ").includes(k));
   document.querySelectorAll("[data-t]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===k));
   $("#zoom").value=Math.log2(S[k].z);
   const [n,w,h,,max,anim]=T[k];
@@ -144,7 +171,7 @@ async function load(file){
   try{
     const frames=file.type==="image/gif"?await readGif(file):[{img:await createImageBitmap(file),delay:100}];
     const src={frames,total:frames.reduce((a,f)=>a+f.delay,0)};
-    for(const key in S) if(key===cur||!S[key].own) Object.assign(S[key],{src,z:1,x:0,y:0});
+    for(const key in S) if(key===cur||!S[key].own) Object.assign(S[key],{src,z:1,x:0,y:0,all:false});
     S[cur].own=true; select(cur);
     note(`Loaded ${file.name} (${frames.length>1?frames.length+" frames, saves as GIF":"still, saves as PNG"}).`);
   }catch(e){console.error(e);note(`Could not read that file: ${e.message}`)}
@@ -178,7 +205,7 @@ function draw(now){
   document.querySelectorAll("[data-k]").forEach(el=>{
     const k=el.dataset.k, p=S[k], c=el.getContext("2d");
     c.clearRect(0,0,el.width,el.height);
-    if(p.src) place(c,(T[k][5]?frameAt(p.src,now):p.src.frames[0]).img,p,0,0,el.width,el.height);
+    if(p.src&&(k===cur||p.own||p.all)) place(c,(T[k][5]?frameAt(p.src,now):p.src.frames[0]).img,p,0,0,el.width,el.height);
     else{c.fillStyle="#5865f2";c.fillRect(0,0,el.width,el.height)}
   });
   requestAnimationFrame(draw);
@@ -212,9 +239,10 @@ $("#fit").onclick=()=>{
 };
 $("#all").onclick=()=>{
   const src=S[cur].src; if(!src) return note("Add a picture first.");
-  for(const k in S) Object.assign(S[k],{src,own:false,z:1,x:0,y:0},k===cur?S[cur]:{});
+  for(const k in S) Object.assign(S[k],{src,own:false,all:true,z:1,x:0,y:0},k===cur?S[cur]:{});
   note("Every size now uses this picture. Adjust each one as you like.");
 };
+$("#name").oninput=e=>document.querySelector(".who").textContent=e.target.value;
 $("#file").onchange=e=>{load(e.target.files[0]);e.target.value=""};
 addEventListener("paste",e=>{const f=[...e.clipboardData.files][0];if(f){e.preventDefault();load(f)}});
 addEventListener("dragover",e=>e.preventDefault());
